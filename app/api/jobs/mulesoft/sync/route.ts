@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { collectMuleSoftJobs } from "@/lib/mulesoft-job-feeds";
+import { sendNewJobAlerts } from "@/lib/job-alerts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -37,6 +38,7 @@ export async function POST(req: NextRequest) {
     if (!jobs.length && diagnostics.every(item => !item.available)) throw new Error("All discovery providers failed; existing MuleSoft listings were retained.");
 
     let added = 0;
+    const newlyAddedRows: Array<{ external_id: string; title: string; company: string; location: string; description: string; application_url: string; source: string; tags: string[]; salary: string | null }> = [];
     let updated = 0;
     const details: Array<{ title: string; company: string; location: string; source: string; url: string; action: string }> = [];
     for (let i = 0; i < jobs.length; i += 100) {
@@ -54,7 +56,7 @@ export async function POST(req: NextRequest) {
       if (upsert.error) throw new Error("Could not publish MuleSoft jobs: " + upsert.error.message);
       for (const row of batch) {
         const action = ids.has(row.external_id) ? "updated" : "added";
-        if (action === "added") added++; else updated++;
+        if (action === "added") { added++; newlyAddedRows.push(row); } else updated++;
         details.push({ title: row.title, company: row.company, location: row.location, source: row.source, url: row.application_url, action });
       }
     }
@@ -70,7 +72,8 @@ export async function POST(req: NextRequest) {
     }).eq("id", run.data.id);
     if (finish.error) throw new Error("Could not complete MuleSoft sync run: " + finish.error.message);
 
-    return NextResponse.json({ success: true, imported: jobs.length, added, updated, jobs: details, errors, diagnostics, completedAt });
+    const alertSummary = await sendNewJobAlerts(db, newlyAddedRows);
+    return NextResponse.json({ success: true, imported: jobs.length, added, updated, jobs: details, errors: [...errors, ...alertSummary.errors], emailAlerts: alertSummary, diagnostics, completedAt });
   } catch (error) {
     const message = error instanceof Error ? error.message : "MuleSoft sync failed.";
     await db.from("wc_mulesoft_job_sync_runs").update({
