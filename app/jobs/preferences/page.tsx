@@ -107,7 +107,7 @@ export default function JobPreferencesPage() {
               {modes.map(mode => <label key={mode}><input type="checkbox" checked={workModes.includes(mode)} onChange={() => toggleMode(mode)}/>{mode}</label>)}
             </fieldset>
             <fieldset className="jobs-mode-options"><legend>Email notifications</legend><label><input type="checkbox" checked={preferences.email_alerts_enabled} onChange={event => setPreferences(current => ({ ...current, email_alerts_enabled: event.target.checked }))}/> Email me when new jobs matching my preferences are added (daily job discovery)</label><p className="feature-notice">Only newly discovered matching jobs are emailed. Each vacancy is sent once per member. You can turn alerts off anytime.</p></fieldset>
-            {error && <p className="feature-notice" role="alert">{error}</p>
+            {error && <p className="feature-notice" role="alert">{error}</p>}
             {notice && <p className="feature-notice" role="status">{notice}</p>}
             <div className="feature-toolbar"><span>{preferenceCount} saved preference terms</span><button className="feature-primary" disabled={saving}><Save size={16}/>{saving ? "Saving…" : "Save preferences"}</button></div>
           </form>
