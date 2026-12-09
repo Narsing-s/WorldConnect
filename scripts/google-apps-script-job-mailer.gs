@@ -10,7 +10,6 @@
 function doPost(e) {
   try {
     const expected = PropertiesService.getScriptProperties().getProperty("MAILER_SECRET");
-    const auth = (e && e.parameter && e.parameter.token) || "";
     // Apps Script web apps do not consistently expose Authorization headers,
     // so the shared secret is passed in the JSON body as well.
     const payload = JSON.parse((e && e.postData && e.postData.contents) || "{}");
