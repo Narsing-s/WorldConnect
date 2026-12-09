@@ -26,10 +26,11 @@ function matches(job: NewJob, pref: Preferences) {
 export async function sendNewJobAlerts(db: SupabaseClient, jobs: NewJob[]) {
   const result = { eligibleMembers: 0, emailsSent: 0, jobsNotified: 0, errors: [] as string[] };
   if (!jobs.length) return result;
-  const resendKey = process.env.RESEND_API_KEY;
+  const mailerUrl = process.env.GOOGLE_APPS_SCRIPT_MAILER_URL;
+  const mailerSecret = process.env.GOOGLE_APPS_SCRIPT_MAILER_SECRET;
   const from = process.env.JOB_ALERT_FROM_EMAIL || process.env.WELCOME_FROM_EMAIL;
-  if (!resendKey || !from) {
-    result.errors.push("Job alerts not sent: configure RESEND_API_KEY and JOB_ALERT_FROM_EMAIL (or WELCOME_FROM_EMAIL).");
+  if (!mailerUrl || !mailerSecret) {
+    result.errors.push("Job alerts not sent: configure GOOGLE_APPS_SCRIPT_MAILER_URL and GOOGLE_APPS_SCRIPT_MAILER_SECRET.");
     return result;
   }
   const { data: prefRows, error: prefError } = await db.from("wc_candidate_preferences")
@@ -65,11 +66,12 @@ export async function sendNewJobAlerts(db: SupabaseClient, jobs: NewJob[]) {
       ? `New job match: ${rows[0].title} at ${rows[0].company}`
       : `${rows.length} new jobs match your WorldConnect preferences`;
     const cards = rows.map(job => `<div style="padding:16px 0;border-bottom:1px solid #e5e7eb"><h2 style="font-size:18px;margin:0 0 8px">${esc(job.title)}</h2><strong>${esc(job.company)}</strong><p style="margin:6px 0;color:#475569">${esc(job.location)} · ${esc(job.source)}${job.salary ? " · " + esc(job.salary) : ""}</p><p style="color:#475569">${esc((job.description || "").slice(0, 260))}</p><a href="${esc(job.application_url)}" style="display:inline-block;background:#168052;color:white;padding:10px 16px;border-radius:6px;text-decoration:none">View job &amp; apply</a></div>`).join("");
-    const response = await fetch("https://api.resend.com/emails", {
+    const response = await fetch(mailerUrl, {
       method: "POST",
-      headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [email], subject,
-        html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:28px;color:#172b22"><h1 style="color:#168052">New opportunities for you 🌍</h1><p>We found new jobs matching the preferences you saved in WorldConnect.</p>${cards}<p style="font-size:12px;color:#64748b">You received this because daily job email alerts are enabled in your WorldConnect preferences. You can turn them off in Job Match Preferences.</p></div>` })
+      headers: { Authorization: "Bearer " + mailerSecret, "Content-Type": "application/json" },
+      body: JSON.stringify({ to: email, subject,
+        htmlBody: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:28px;color:#172b22"><h1 style="color:#168052">New opportunities for you 🌍</h1><p>We found new jobs matching the preferences you saved in WorldConnect.</p>${cards}<p style="font-size:12px;color:#64748b">You received this because daily job email alerts are enabled in your WorldConnect preferences. You can turn them off in Job Match Preferences.</p></div>`,
+        replyTo: from || undefined })
     });
     if (!response.ok) { result.errors.push("Email delivery failed for a matching member (HTTP " + response.status + ")."); continue; }
     const deliveryRows = rows.map(job => ({ user_id: pref.user_id, job_external_id: job.external_id, email, sent_at: new Date().toISOString() }));
