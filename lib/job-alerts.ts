@@ -28,7 +28,7 @@ export async function sendNewJobAlerts(db: SupabaseClient, jobs: NewJob[]) {
   if (!jobs.length) return result;
   const mailerUrl = process.env.GOOGLE_APPS_SCRIPT_MAILER_URL;
   const mailerSecret = process.env.GOOGLE_APPS_SCRIPT_MAILER_SECRET;
-  const from = process.env.JOB_ALERT_FROM_EMAIL || process.env.WELCOME_FROM_EMAIL;
+  const replyTo = process.env.JOB_ALERT_FROM_EMAIL;
   if (!mailerUrl || !mailerSecret) {
     result.errors.push("Job alerts not sent: configure GOOGLE_APPS_SCRIPT_MAILER_URL and GOOGLE_APPS_SCRIPT_MAILER_SECRET.");
     return result;
@@ -71,7 +71,7 @@ export async function sendNewJobAlerts(db: SupabaseClient, jobs: NewJob[]) {
       headers: { Authorization: "Bearer " + mailerSecret, "Content-Type": "application/json" },
       body: JSON.stringify({ secret: mailerSecret, to: email, subject,
         htmlBody: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:28px;color:#172b22"><h1 style="color:#168052">New opportunities for you 🌍</h1><p>We found new jobs matching the preferences you saved in WorldConnect.</p>${cards}<p style="font-size:12px;color:#64748b">You received this because daily job email alerts are enabled in your WorldConnect preferences. You can turn them off in Job Match Preferences.</p></div>`,
-        replyTo: from || undefined })
+        replyTo: replyTo || undefined })
     });
     const delivery = await response.json().catch(() => null) as { ok?: boolean } | null;
     if (!response.ok || delivery?.ok !== true) { result.errors.push("Email delivery failed for a matching member (HTTP " + response.status + ")."); continue; }
