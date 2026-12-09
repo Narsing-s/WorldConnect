@@ -137,6 +137,7 @@ export async function POST(req: NextRequest) {
     }));
 
     let imported = 0;
+    const newlyAddedRows: typeof rows = [];
     let added = 0;
     let updated = 0;
     const jobResults: Array<{
@@ -179,7 +180,7 @@ export async function POST(req: NextRequest) {
 
       for (const row of batch) {
         const action = existingIds.has(row.external_id) ? "updated" : "added";
-        if (action === "added") added += 1;
+        if (action === "added") { added += 1; newlyAddedRows.push(row); }
         else updated += 1;
         jobResults.push({
           title: row.title,
@@ -220,13 +221,16 @@ export async function POST(req: NextRequest) {
       throw new JobSyncDatabaseError("mark wc_job_sync_runs completed", databaseError(runError));
     }
 
+    const alertSummary = await sendNewJobAlerts(db, newlyAddedRows);
+
     return NextResponse.json({
       success: true,
       imported,
       added,
       updated,
       jobs: jobResults,
-      errors,
+      errors: [...errors, ...alertSummary.errors],
+      emailAlerts: alertSummary,
       completedAt,
     });
   } catch (caught) {
