@@ -69,7 +69,7 @@ export async function sendNewJobAlerts(db: SupabaseClient, jobs: NewJob[]) {
     const response = await fetch(mailerUrl, {
       method: "POST",
       headers: { Authorization: "Bearer " + mailerSecret, "Content-Type": "application/json" },
-      body: JSON.stringify({ to: email, subject,
+      body: JSON.stringify({ secret: mailerSecret, to: email, subject,
         htmlBody: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:28px;color:#172b22"><h1 style="color:#168052">New opportunities for you 🌍</h1><p>We found new jobs matching the preferences you saved in WorldConnect.</p>${cards}<p style="font-size:12px;color:#64748b">You received this because daily job email alerts are enabled in your WorldConnect preferences. You can turn them off in Job Match Preferences.</p></div>`,
         replyTo: from || undefined })
     });
