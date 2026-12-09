@@ -11,9 +11,10 @@ type Preferences = {
   skills: string[];
   locations: string[];
   work_modes: string[];
+  email_alerts_enabled: boolean;
 };
 
-const emptyPreferences: Preferences = { target_titles: [], skills: [], locations: [], work_modes: [] };
+const emptyPreferences: Preferences = { target_titles: [], skills: [], locations: [], work_modes: [], email_alerts_enabled: false };
 const modes = ["Remote", "Hybrid", "On-site"];
 
 function splitValues(value: string, limit: number) {
@@ -38,14 +39,15 @@ export default function JobPreferencesPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { setError("Please sign in to manage your job preferences."); setLoading(false); return; }
       const { data, error: queryError } = await supabase.from("wc_candidate_preferences")
-        .select("target_titles,skills,locations,work_modes").eq("user_id", user.id).maybeSingle();
+        .select("target_titles,skills,locations,work_modes,email_alerts_enabled").eq("user_id", user.id).maybeSingle();
       if (queryError) setError("Could not load preferences. Apply the candidate preferences SQL migration in Supabase.");
       else if (data) {
         const loaded = {
           target_titles: data.target_titles || [],
           skills: data.skills || [],
           locations: data.locations || [],
-          work_modes: data.work_modes || []
+          work_modes: data.work_modes || [],
+          email_alerts_enabled: Boolean(data.email_alerts_enabled)
         };
         setPreferences(loaded);
         setTitles(loaded.target_titles.join(", "));
@@ -72,7 +74,8 @@ export default function JobPreferencesPage() {
       target_titles: splitValues(titles, 20),
       skills: splitValues(skills, 40),
       locations: splitValues(locations, 20),
-      work_modes: workModes.slice(0, 3)
+      work_modes: workModes.slice(0, 3),
+      email_alerts_enabled: preferences.email_alerts_enabled
     };
     const { error: saveError } = await supabase.from("wc_candidate_preferences")
       .upsert({ user_id: user.id, ...next }, { onConflict: "user_id" });
@@ -103,7 +106,8 @@ export default function JobPreferencesPage() {
               <legend>Preferred work modes</legend>
               {modes.map(mode => <label key={mode}><input type="checkbox" checked={workModes.includes(mode)} onChange={() => toggleMode(mode)}/>{mode}</label>)}
             </fieldset>
-            {error && <p className="feature-notice" role="alert">{error}</p>}
+            <fieldset className="jobs-mode-options"><legend>Email notifications</legend><label><input type="checkbox" checked={preferences.email_alerts_enabled} onChange={event => setPreferences(current => ({ ...current, email_alerts_enabled: event.target.checked }))}/> Email me when new jobs matching my preferences are added (daily job discovery)</label><p className="feature-notice">Only newly discovered matching jobs are emailed. Each vacancy is sent once per member. You can turn alerts off anytime.</p></fieldset>
+            {error && <p className="feature-notice" role="alert">{error}</p>
             {notice && <p className="feature-notice" role="status">{notice}</p>}
             <div className="feature-toolbar"><span>{preferenceCount} saved preference terms</span><button className="feature-primary" disabled={saving}><Save size={16}/>{saving ? "Saving…" : "Save preferences"}</button></div>
           </form>
