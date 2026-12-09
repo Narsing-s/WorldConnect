@@ -73,7 +73,8 @@ export async function sendNewJobAlerts(db: SupabaseClient, jobs: NewJob[]) {
         htmlBody: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;padding:28px;color:#172b22"><h1 style="color:#168052">New opportunities for you 🌍</h1><p>We found new jobs matching the preferences you saved in WorldConnect.</p>${cards}<p style="font-size:12px;color:#64748b">You received this because daily job email alerts are enabled in your WorldConnect preferences. You can turn them off in Job Match Preferences.</p></div>`,
         replyTo: from || undefined })
     });
-    if (!response.ok) { result.errors.push("Email delivery failed for a matching member (HTTP " + response.status + ")."); continue; }
+    const delivery = await response.json().catch(() => null) as { ok?: boolean } | null;
+    if (!response.ok || delivery?.ok !== true) { result.errors.push("Email delivery failed for a matching member (HTTP " + response.status + ")."); continue; }
     const deliveryRows = rows.map(job => ({ user_id: pref.user_id, job_external_id: job.external_id, email, sent_at: new Date().toISOString() }));
     const { error: logError } = await db.from("wc_job_alert_deliveries").upsert(deliveryRows, { onConflict: "user_id,job_external_id", ignoreDuplicates: true });
     if (logError) result.errors.push("Email sent but alert history could not be saved: " + logError.message);
